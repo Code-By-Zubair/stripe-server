@@ -1,32 +1,44 @@
 import express from "express";
-import Stripe from "stripe";
 import cors from "cors";
-import bodyParser from "body-parser";
-import dotenv from "dotenv";
-
-dotenv.config();
+import Stripe from "stripe";
 
 const app = express();
-app.use(cors());
-app.use(bodyParser.json());
+const port = process.env.PORT || 3000;
 
-// Stripe with secret key from .env
+// ✅ Load your Stripe secret key from env
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
-// Endpoint to create PaymentIntent
-app.post("/create-payment-intent", async (req, res) => {
+// Middleware
+app.use(cors());
+app.use(express.json());
+
+// ✅ Friendly root route
+app.get("/", (req, res) => {
+    res.send("✅ Stripe Server is running!");
+});
+
+// ✅ Create PaymentIntent
+app.post("/api/create-payment-intent", async (req, res) => {
     try {
         const { amount, currency } = req.body;
+
+        if (!amount || !currency) {
+            return res.status(400).json({ error: "Amount and currency are required" });
+        }
 
         const paymentIntent = await stripe.paymentIntents.create({
             amount,
             currency,
         });
 
-        res.send({ clientSecret: paymentIntent.client_secret });
-    } catch (err) {
-        res.status(400).send({ error: err.message });
+        res.json({ clientSecret: paymentIntent.client_secret });
+    } catch (error) {
+        console.error("❌ Error creating PaymentIntent:", error);
+        res.status(500).json({ error: error.message });
     }
 });
 
-app.listen(3000, () => console.log("✅ Server running on port 3000"));
+// Start server
+app.listen(port, () => {
+    console.log(`🚀 Server running on port ${port}`);
+});
